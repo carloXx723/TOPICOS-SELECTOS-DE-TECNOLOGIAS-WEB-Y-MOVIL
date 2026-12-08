@@ -65,24 +65,56 @@ Pruebas:
 ..\.venv\Scripts\python.exe manage.py test cafeteria
 ```
 
-## Flutter
+## Ejecutar la aplicación
 
-Desde `C:\Proyectos\paqueteria\proyecto1\app_flutter`:
+### Backend y frontend en navegador
 
-```powershell
-flutter pub get
-flutter run -d edge --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
-```
+1. Abre una terminal para el backend y déjala ejecutándose:
 
-Para emulador Android:
+   ```powershell
+   cd C:\Proyectos\paqueteria\proyecto1\backend
+   ..\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
+   ```
 
-```powershell
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
-```
+2. Abre otra terminal para Flutter. La primera vez, descarga las dependencias; luego
+   inicia la app en Edge:
 
-En un teléfono físico, sustituye la URL por la IP local de la computadora donde
-corre Django. La pantalla permite buscar productos, ver detalle, personalizar la
-taza, consultar ranking/reglas y recuperar el pedido por folio.
+   ```powershell
+   cd C:\Proyectos\paqueteria\proyecto1\app_flutter
+   flutter pub get
+   flutter run -d edge --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+   ```
+
+### Backend y frontend en Android Studio
+
+1. Abre `C:\Proyectos\paqueteria\proyecto1\app_flutter` en Android Studio.
+2. Inicia el emulador desde **Tools > Device Manager**.
+3. En la terminal integrada de Android Studio, inicia Django y deja esa terminal
+   ejecutándose:
+
+   ```powershell
+   cd C:\Proyectos\paqueteria\proyecto1\backend
+   ..\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
+   ```
+
+4. Abre una segunda terminal integrada. Descarga dependencias si es la primera vez,
+   comprueba el ID del emulador y ejecuta Flutter:
+
+   ```powershell
+   cd C:\Proyectos\paqueteria\proyecto1\app_flutter
+   flutter pub get
+   flutter devices
+   flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+   ```
+
+   Si `flutter devices` muestra otro ID, reemplaza `emulator-5554`. La primera
+   compilación Android puede tardar mientras instala el NDK.
+
+Para un teléfono físico, reemplaza `10.0.2.2` con la IP local de la computadora
+donde corre Django. El teléfono y la computadora deben estar en la misma red.
+
+La pantalla permite ver el catálogo, personalizar una taza, consultar una
+recomendación y su folio, y revisar pedidos realizados.
 
 ## Análisis de patrones web y móvil
 
