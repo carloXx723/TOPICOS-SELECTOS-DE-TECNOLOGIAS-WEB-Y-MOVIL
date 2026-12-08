@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plataforma de entregas</title>
+  <!-- Leaflet (mapas). integrity: si el archivo de la CDN cambiara, el navegador no lo carga. -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <style>
+    :root {
+      --fondo: #f3f5f8;
+      --tarjeta: #ffffff;
+      --texto: #1b2430;
+      --suave: #5f6b7a;
+      --borde: #dde3ea;
+      --acento: #1f6feb;
+      --acento-suave: #e8f0fe;
+      --ok: #137a3f;
+      --ok-suave: #e3f5ea;
+      --aviso: #9a5b00;
+      --aviso-suave: #fff3dc;
+      --error: #b42318;
+      --error-suave: #fde8e7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--fondo);
+      color: var(--texto);
+      line-height: 1.45;
+    }
+
+    /* Encabezado */
+    header {
+      background: #14213d;
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 24px;
+    }
+    header h1 { margin: 0; font-size: 1.3rem; }
+    header p { margin: 2px 0 0; font-size: .85rem; opacity: .75; }
+    .salud { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pastilla {
+      font-size: .8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .12);
+      white-space: nowrap;
+    }
+    .pastilla::before { content: "●"; margin-right: 6px; color: #9aa5b1; }
+    .pastilla.ok::before { color: #4ade80; }
+    .pastilla.mal::before { color: #f87171; }
+    .boton-claro {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, .35);
+      color: #fff;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font: inherit;
+      font-size: .8rem;
+      cursor: pointer;
+    }
+
+    /* Distribución */
+    main {
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .columna { display: grid; gap: 20px; }
+    .tarjeta {
+      background: var(--tarjeta);
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 20px 22px;
+    }
+    .tarjeta h2 { margin: 0 0 14px; font-size: 1.05rem; }
+    .vacio { color: var(--suave); margin: 0; }
+
+    /* Formulario */
+    fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+    legend {
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--suave);
+      margin-bottom: 8px;
+    }
+    .rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; }
+    input, select {
+      font: inherit;
+      font-weight: 400;
+      padding: 8px 10px;
+      border: 1px solid var(--borde);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--texto);
+      width: 100%;
+      min-width: 0;
+    }
+    input:focus, select:focus { outline: 2px solid var(--acento-suave); border-color: var(--acento); }
+    .casilla { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+    .casilla input { width: 16px; height: 16px; flex: none; }
+    /* Interruptor ORS / Dijkstra */
+    .motor { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: .85rem; }
+    .motor-titulo { font-weight: 600; }
+    .interruptor { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex-direction: row; }
+    .interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .interruptor i { position: relative; width: 40px; height: 22px; border-radius: 999px; background: var(--borde); transition: background .2s; flex: none; }
+    .interruptor i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .2s; }
+    .interruptor input:checked + i { background: var(--acento); }
+    .interruptor input:checked + i::after { transform: translateX(18px); }
+    .interruptor input:focus-visible + i { outline: 2px solid var(--acento); outline-offset: 2px; }
+    .interruptor span { color: var(--suave); }
+    .interruptor input:not(:checked) ~ span:first-of-type, .interruptor input:checked ~ span:last-of-type { color: var(--texto); font-weight: 600; }
+    .motor-nota { font-size: .78rem; color: var(--aviso); }
+    .insignia.motor-ors { background: #eef2ff; color: #3730a3; }
+    .insignia.motor-dijkstra { background: #f3e8ff; color: #6b21a8; }
+    .doble { grid-column: span 2; }
+    .plan {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--borde);
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 14px;
+    }
+    .plan .tiempo { font-size: 1.4rem; font-weight: 700; }
+    .plan .detalle { color: var(--suave); font-size: .88rem; }
+    .plan .aviso { flex-basis: 100%; font-size: .8rem; color: var(--aviso); }
+    .dato-calculado { font-size: .85rem; color: var(--suave); align-self: end; padding-bottom: 8px; }
+
+    /* Selector de modelo como botones */
+    .modelos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; position: relative; }
+    .modelos input { position: absolute; opacity: 0; }
+    .modelos label {
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .modelos small { font-weight: 400; color: var(--suave); }
+    .modelos input:checked + label { border-color: var(--acento); background: var(--acento-suave); color: var(--acento); }
+    .modelos input:focus-visible + label { outline: 2px solid var(--acento); }
+
+    .boton {
+      width: 100%;
+      background: var(--acento);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 12px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .boton:disabled { opacity: .6; cursor: wait; }
+
+    /* Resultado */
+    .medio-grande { font-size: 2rem; font-weight: 700; text-transform: capitalize; margin: 0; }
+    .fila { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .insignia { white-space: nowrap; font-size: .78rem; padding: 3px 9px; border-radius: 999px; background: var(--acento-suave); color: var(--acento); }
+    .insignia.aviso { background: var(--aviso-suave); color: var(--aviso); }
+    .insignia.error { background: var(--error-suave); color: var(--error); }
+    .insignia.ok { background: var(--ok-suave); color: var(--ok); }
+    .folio { font-family: Consolas, monospace; font-size: 1.05rem; font-weight: 700; }
+    .motivo { margin: 6px 0 0; color: var(--suave); }
+    .alerta { border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: .9rem; }
+    .alerta.error { background: var(--error-suave); color: var(--error); }
+    .alerta.aviso { background: var(--aviso-suave); color: var(--aviso); }
+    .alerta ul { margin: 6px 0 0; padding-left: 18px; }
+    /* Campo que pedidos rechazó */
+    label.invalido input, label.invalido select { border-color: var(--error); background: var(--error-suave); }
+    .error-campo { display: block; font-size: .75rem; color: var(--error); margin-top: 2px; }
+
+    .recorrido { list-style: none; padding: 0; margin: 14px 0 0; counter-reset: paso; }
+    .recorrido li {
+      counter-increment: paso;
+      position: relative;
+      padding: 0 0 10px 30px;
+      font-size: .88rem;
+    }
+    .recorrido li::before {
+      content: counter(paso);
+      position: absolute;
+      left: 0;
+      top: 1px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--acento-suave);
+      color: var(--acento);
+      font-size: .72rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    details { margin-top: 12px; font-size: .85rem; }
+    summary { cursor: pointer; color: var(--suave); }
+    /* Mapa de la ruta */
+    .mapa { height: 240px; margin-top: 12px; border: 1px solid var(--borde); border-radius: 8px;
+            position: relative; z-index: 0; /* que los controles del mapa no tapen el toast */ }
+    .leyenda-mapa { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: .75rem; color: var(--suave); }
+    .leyenda-mapa i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+
+    /* Tarifa */
+    .encabezado-medio { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .precio { font-size: 1.6rem; font-weight: 700; color: var(--ok); white-space: nowrap; }
+    .precio small { font-size: .8rem; font-weight: 600; color: var(--suave); margin-left: 4px; }
+    .tarifa { margin-top: 12px; font-size: .85rem; }
+    .tarifa table { width: 100%; margin-top: 6px; }
+    .tarifa td { padding: 3px 0; border: 0; }
+    .tarifa td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tarifa tr.suma td { border-top: 1px solid var(--borde); font-weight: 600; }
+    .tarifa tr.total td { font-weight: 700; font-size: .95rem; }
+    .id-peticion { margin: 10px 0 0; font-size: .78rem; color: var(--suave); }
+    .id-peticion code { font-family: Consolas, monospace; user-select: all; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: .8rem; }
+
+    /* Seguimiento */
+    .buscador { display: flex; gap: 8px; }
+    .buscador input { flex: 1; text-transform: uppercase; }
+    .buscador input::placeholder { text-transform: none; }
+    .buscador .boton { width: auto; padding: 8px 16px; }
+    /* Modo operador */
+    .operador { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: .82rem; color: var(--suave); }
+    .operador form { display: flex; gap: 8px; flex: 1; min-width: 0; }
+    .operador input { flex: 1; min-width: 0; padding: 6px 10px; }
+    .enlace { background: none; border: 0; padding: 0; font: inherit; color: var(--acento); cursor: pointer; text-decoration: underline; }
+    .operador .boton { width: auto; padding: 6px 12px; font-size: .82rem; }
+    .solo-operador { margin-top: 12px; font-size: .8rem; color: var(--suave); }
+    .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .acciones button {
+      font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
+      padding: 7px 14px; border-radius: 8px;
+      border: 1px solid var(--acento); background: var(--acento-suave); color: var(--acento);
+    }
+    .acciones button.peligro { border-color: var(--error); background: var(--error-suave); color: var(--error); }
+    .acciones button:disabled { opacity: .6; cursor: wait; }
+    .historial { list-style: none; margin: 14px 0 0; padding: 0 0 0 4px; font-size: .85rem; }
+    .historial li { position: relative; padding: 0 0 10px 20px; border-left: 2px solid var(--borde); }
+    .historial li:last-child { border-left-color: transparent; }
+    .historial li::before {
+      content: ""; position: absolute; left: -6px; top: 4px;
+      width: 10px; height: 10px; border-radius: 50%; background: var(--acento);
+    }
+    .historial .fecha { color: var(--suave); margin-left: 6px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0 0; font-size: .9rem; }
+    dt { color: var(--suave); }
+    dd { margin: 0; }
+
+    /* Flota */
+    .flota-tipo { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; gap: 10px; margin: 8px 0; font-size: .85rem; }
+    .flota-tipo b { text-transform: capitalize; }
+    .barra { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--borde); }
+    .barra span { display: block; height: 100%; }
+    .b-disponible { background: #4ade80; } .b-apartado { background: #facc15; }
+    .b-en_ruta { background: var(--acento); } .b-mantenimiento { background: #9aa5b1; }
+    .flota-cuenta { color: var(--suave); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .leyenda-flota { display: flex; flex-wrap: wrap; gap: 12px; font-size: .75rem; color: var(--suave); margin-bottom: 4px; }
+    .leyenda-flota i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+    #flota table { margin-top: 10px; }
+    #flota td.carga { color: var(--suave); white-space: nowrap; font-size: .8rem; }
+    #flota td.paradas { line-height: 1.7; }
+
+    /* Pedidos recientes */
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th { text-align: left; color: var(--suave); font-weight: 600; padding: 6px 4px; border-bottom: 1px solid var(--borde); }
+    td { padding: 7px 4px; border-bottom: 1px solid #eef1f5; }
+    td button {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--acento);
+      font: inherit;
+      font-family: Consolas, monospace;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Botón "Revisar" mientras consulta */
+    .boton-claro:disabled { opacity: .7; cursor: wait; }
+    a.boton-claro { text-decoration: none; }
+    .boton-claro .giro {
+      display: none;
+      width: 11px;
+      height: 11px;
+      margin-right: 6px;
+      border: 2px solid rgba(255, 255, 255, .35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      vertical-align: -1px;
+      animation: girar .7s linear infinite;
+    }
+    .boton-claro.cargando .giro { display: inline-block; }
+    .pastilla.revisando::before { color: #facc15; animation: latir .7s ease-in-out infinite alternate; }
+    @keyframes girar { to { transform: rotate(360deg); } }
+    @keyframes latir { from { opacity: 1; } to { opacity: .25; } }
+
+    /* Aviso flotante (toast) */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      max-width: calc(100% - 40px);
+      background: #14213d;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border-left: 4px solid #4ade80;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+      font-size: .9rem;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity .25s, transform .25s;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.mal { border-left-color: #f87171; }
+    @media (prefers-reduced-motion: reduce) {
+      .boton-claro .giro, .pastilla.revisando::before { animation: none; }
+      .toast { transition: none; }
+    }
+
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; }
+      .rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .doble { grid-column: 1 / -1; }
+      .salud { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Plataforma de entregas</h1>
+      <p>El navegador solo habla con el gateway. Pedidos, recomendar y rutas viven en la red interna.</p>
+    </div>
+    <div class="salud" aria-live="polite">
+      <span class="pastilla" id="salud-pedidos">pedidos</span>
+      <span class="pastilla" id="salud-recomendar">recomendar</span>
+      <span class="pastilla" id="salud-rutas">rutas</span>
+      <span class="pastilla" id="salud-clima">clima</span>
+      <span class="pastilla" id="salud-flota">flota</span>
+      <button class="boton-claro" id="btn-salud" type="button"><span class="giro" aria-hidden="true"></span><span class="texto">Revisar</span></button>
+      <a class="boton-claro" href="metricas.html">Métricas</a>
+      <a class="boton-claro" href="repartidor.html">Soy repartidor →</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Columna izquierda: crear pedido -->
+    <section class="tarjeta">
+      <h2>Nuevo pedido</h2>
+      <form id="form-pedido">
+        <fieldset>
+          <legend>Modelo que recomienda</legend>
+          <div class="modelos">
+            <input type="radio" name="modelo" id="m-arbol" value="arbol" checked>
+            <label for="m-arbol">Árbol<br><small>se puede explicar</small></label>
+            <input type="radio" name="modelo" id="m-bosque" value="bosque">
+            <label for="m-bosque">Random Forest<br><small>300 árboles</small></label>
+            <input type="radio" name="modelo" id="m-red" value="red">
+            <label for="m-red">Red neuronal<br><small>MLP</small></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Ruta</legend>
+          <div class="rejilla">
+            <label class="doble">Destino
+              <select id="destino-ejemplo">
+                <option value="19.702423,-101.1923185" selected>Catedral (Centro)</option>
+                <option value="19.6877224,-101.2016917">Ciudad Universitaria</option>
+                <option value="19.6892718,-101.1578151">Plaza Las Américas</option>
+                <option value="19.8464645,-101.0281372">Aeropuerto</option>
+                <option value="">Otro: escribir coordenadas</option>
+              </select>
+            </label>
+            <span class="dato-calculado">Sale del almacén (TecNM)</span>
+            <label>Latitud <input name="destino_lat" type="number" step="any" min="-90" max="90" value="19.702423" required></label>
+            <label>Longitud <input name="destino_lng" type="number" step="any" min="-180" max="180" value="-101.1923185" required></label>
+            <div class="motor">
+              <span class="motor-titulo">Motor de rutas</span>
+              <label class="interruptor">
+                <span>ORS</span>
+                <input type="checkbox" id="motor-dijkstra" role="switch" aria-label="Usar nuestro Dijkstra en lugar de ORS">
+                <i aria-hidden="true"></i>
+                <span>Dijkstra propio</span>
+              </label>
+              <span class="motor-nota" id="motor-nota"></span>
+            </div>
+            <span class="dato-calculado">Distancia: se mide con la ruta real</span>
+            <label>Hora de salida <input name="hora_salida" type="number" min="0" max="23" value="3" required></label>
+            <label>Zona de destino
+              <select name="zona_destino">
+                <option value="centro">Centro</option>
+                <option value="residencial">Residencial</option>
+                <option value="periferia" selected>Periferia</option>
+                <option value="rural">Rural</option>
+              </select>
+            </label>
+            <label>Clima
+              <select name="clima">
+                <option value="auto" selected>Automático</option>
+                <option value="despejado">Despejado</option>
+                <option value="lluvia">Lluvia</option>
+                <option value="viento_fuerte">Viento fuerte</option>
+              </select>
+            </label>
+            <label>Tráfico
+              <select name="trafico">
+                <option value="bajo">Bajo</option>
+                <option value="medio" selected>Medio</option>
+                <option value="alto">Alto</option>
+              </select>
+            </label>
+            <label>Prioridad
+              <select name="prioridad">
+                <option value="normal">Normal</option>
+                <option value="express">Express</option>
+                <option value="mismo_dia" selected>Mismo día</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Paquete</legend>
+          <div class="rejilla">
+            <label>Largo (cm) <input name="largo_cm" type="number" step="any" min="0" value="11.7" required></label>
+            <label>Ancho (cm) <input name="ancho_cm" type="number" step="any" min="0" value="7.6" required></label>
+            <label>Alto (cm) <input name="alto_cm" type="number" step="any" min="0" value="10.6" required></label>
+            <label>Peso (kg) <input name="peso_kg" type="number" step="any" min="0" value="0.31" required></label>
+            <label>Valor declarado ($) <input name="valor_declarado_mxn" type="number" step="any" min="0" value="4603" required></label>
+            <span class="dato-calculado">Volumen: <b id="volumen">0.94</b> L</span>
+            <label class="casilla"><input name="fragil" type="checkbox"> Frágil</label>
+            <label class="casilla"><input name="refrigerado" type="checkbox"> Refrigerado</label>
+          </div>
+        </fieldset>
+
+        <button class="boton" id="btn-crear" type="submit">Crear pedido</button>
+      </form>
+    </section>
+
+    <!-- Columna derecha: resultado, seguimiento y recientes -->
+    <div class="columna">
+      <section class="tarjeta" aria-live="polite">
+        <h2>Resultado</h2>
+        <div id="resultado"><p class="vacio">Crea un pedido para ver aquí el medio asignado.</p></div>
+      </section>
+
+      <section class="tarjeta">
+        <h2>Seguimiento</h2>
+        <form class="buscador" id="form-folio">
+          <input id="folio" placeholder="Folio, p. ej. A1B2C3D4" maxlength="12" required aria-label="Folio">
+          <button class="boton" type="submit">Buscar</button>
+        </form>
+        <div class="operador" id="operador"></div>
+        <div id="seguimiento" aria-live="polite"></div>
+      </section>
+
+      <section class="tarjeta">
+        <h2>Pedidos recientes</h2>
+        <div id="recientes"><p class="vacio">Cargando…</p></div>
+      </section>
+
+      <section class="tarjeta">
+        <h2>Flota</h2>
+        <div id="flota"><p class="vacio">Cargando…</p></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // Todas las rutas son relativas: van al gateway que sirvió esta página.
+    const NUMEROS = ["peso_kg", "largo_cm", "ancho_cm", "alto_cm",
+                     "valor_declarado_mxn", "hora_salida"];
+    const formPedido = document.getElementById("form-pedido");
+
+    // Escapa texto antes de meterlo al HTML (evita que un dato raro se vuelva código).
+    function esc(valor) {
+      const div = document.createElement("div");
+      div.textContent = valor == null ? "" : String(valor);
+      return div.innerHTML;
+    }
+
+    // Llama al gateway y regresa { status, cuerpo, id }. Si no hay red, cuerpo = null.
+    // id = X-Request-ID que puso el gateway: con él se busca la petición en los logs.
+    async function llamar(ruta, opciones) {
+      try {
+        const r = await fetch(ruta, opciones);
+        let cuerpo = null;
+        try { cuerpo = await r.json(); } catch (e) { /* respuesta sin JSON (p. ej. 502 de nginx) */ }
+        return { status: r.status, cuerpo, id: r.headers.get("X-Request-ID") };
+      } catch (e) {
+        return { status: 0, cuerpo: null, id: null };
+      }
+    }
+
+    function htmlIdPeticion(id) {
+      return id ? '<p class="id-peticion">ID de petición: <code>' + esc(id) + "</code></p>" : "";
+    }
+
+    // ---------- Volumen calculado en vivo ----------
+    function calcularVolumen() {
+      const f = new FormData(formPedido);
+      const litros = Number(f.get("largo_cm")) * Number(f.get("ancho_cm")) * Number(f.get("alto_cm")) / 1000;
+      return Number.isFinite(litros) ? +litros.toFixed(2) : 0;
+    }
+    formPedido.addEventListener("input", () => {
+      document.getElementById("volumen").textContent = calcularVolumen();
+    });
+
+    // ---------- Destino: lugares de ejemplo ----------
+    document.getElementById("destino-ejemplo").addEventListener("change", (ev) => {
+      if (!ev.target.value) return;  // "Otro": se escriben a mano
+      const [lat, lng] = ev.target.value.split(",");
+      formPedido.elements.destino_lat.value = lat;
+      formPedido.elements.destino_lng.value = lng;
+    });
+
+    // ---------- Mapa de la ruta (Leaflet) ----------
+    const mapas = {};  // un mapa por caja ("mapa-resultado", "mapa-seguimiento")
+    const COLOR = { almacen: "#137a3f", destino: "#b42318", ruta: "#1f6feb" };
+
+    function htmlMapa(id, plan) {
+      if (!plan || !plan.trazo || !window.L) return "";  // sin trazo (pedidos viejos) o sin internet
+      const recta = !["openrouteservice", "dijkstra"].includes(plan.fuente);
+      return '<div class="mapa" id="' + id + '" role="img" aria-label="Mapa de la ruta de entrega"></div>' +
+        '<div class="leyenda-mapa"><span><i style="background:' + COLOR.almacen + '"></i>Almacén</span>' +
+        '<span><i style="background:' + COLOR.destino + '"></i>Destino</span>' +
+        "<span>" + (recta ? "- - línea recta (" + esc(plan.fuente === "linea_recta" ? "vuelo del dron" : "ruta estimada") + ")"
+                          : "── ruta por calle (" + (plan.fuente === "dijkstra" ? "Dijkstra propio" : "OpenRouteService") + ")") + "</span></div>";
+    }
+
+    // Se llama DESPUÉS de meter el HTML: Leaflet necesita que la caja ya exista en la página.
+    function dibujarMapa(id, plan) {
+      if (mapas[id]) { mapas[id].remove(); delete mapas[id]; }  // el mapa anterior de esa caja
+      if (!document.getElementById(id)) return;
+      const mapa = L.map(id, { scrollWheelZoom: false });       // que la rueda siga bajando la página
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      }).addTo(mapa);
+      const recta = !["openrouteservice", "dijkstra"].includes(plan.fuente);
+      const linea = L.polyline(plan.trazo, { color: COLOR.ruta, weight: 4, opacity: .85,
+                                             dashArray: recta ? "6 8" : null }).addTo(mapa);
+      const inicio = plan.origen ? [plan.origen.lat, plan.origen.lng] : plan.trazo[0];
+      const fin = plan.destino ? [plan.destino.lat, plan.destino.lng] : plan.trazo[plan.trazo.length - 1];
+      const punto = (lugar, color, texto) => L.circleMarker(lugar, { radius: 7, color: "#fff", weight: 2,
+        fillColor: color, fillOpacity: 1 }).bindTooltip(texto).addTo(mapa);
+      punto(inicio, COLOR.almacen, "Almacén (TecNM)");
+      punto(fin, COLOR.destino, "Destino");
+      mapa.fitBounds(linea.getBounds(), { padding: [24, 24] });
+      mapas[id] = mapa;
+    }
+
+    // ---------- Tarifa ----------
+    const pesos = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const PRIORIDADES = { normal: "normal", express: "express", mismo_dia: "mismo día" };
+
+    function htmlPrecio(t) {
+      return t ? '<span class="precio">$' + esc(t.total) + "<small>" + esc(t.moneda) + "</small></span>" : "";
+    }
+    // Desglose: conceptos del servicio, × prioridad, + seguro = total.
+    function htmlTarifa(t) {
+      if (!t) return "";
+      const filas = t.conceptos.map((c) =>
+        "<tr><td>" + esc(c.concepto) + "</td><td>" + pesos(c.monto) + "</td></tr>").join("");
+      const conPrioridad = t.servicio * t.multiplicador;
+      return '<details class="tarifa"><summary>Ver desglose de la tarifa</summary><table>' + filas +
+        '<tr class="suma"><td>Servicio</td><td>' + pesos(t.servicio) + "</td></tr>" +
+        "<tr><td>× " + esc(t.multiplicador) + " (prioridad " + esc(PRIORIDADES[t.prioridad] || t.prioridad) + ")</td><td>" + pesos(conPrioridad) + "</td></tr>" +
+        "<tr><td>+ Seguro 0.5 % del valor declarado</td><td>" + pesos(t.seguro) + "</td></tr>" +
+        '<tr class="total"><td>Total' + (t.minimo_aplicado ? " (tarifa mínima)" : " (redondeado)") + "</td><td>$" + esc(t.total) + " " + esc(t.moneda) + "</td></tr>" +
+        "</table></details>";
+    }
+
+    // ---------- Motor de rutas (ORS o nuestro Dijkstra) ----------
+    // El interruptor se recuerda en este navegador (si se puede).
+    const interruptorMotor = document.getElementById("motor-dijkstra");
+    try { interruptorMotor.checked = localStorage.getItem("motor") === "dijkstra"; } catch (e) { /* sin almacenamiento */ }
+    interruptorMotor.addEventListener("change", () => {
+      try { localStorage.setItem("motor", interruptorMotor.checked ? "dijkstra" : "ors"); } catch (e) { /* nada */ }
+    });
+    // Etiqueta con lo que DE VERDAD se usó (distancia y plan), no solo lo que se pidió.
+    function htmlMotor(c) {
+      const usados = [c.distancia_fuente, c.plan && c.plan.fuente].filter((f) => f === "openrouteservice" || f === "dijkstra");
+      const nombre = { openrouteservice: "ORS", dijkstra: "Dijkstra" };
+      if (!usados.length) return '<span class="insignia aviso">calculado sin mapa (estimado)</span>';
+      const unicos = [...new Set(usados)];
+      const clase = unicos.length === 1 && unicos[0] === "dijkstra" ? "motor-dijkstra" : "motor-ors";
+      let texto = "creado con " + unicos.map((f) => nombre[f]).join(" + ");
+      if (c.motor === "dijkstra" && !unicos.includes("dijkstra")) texto += " (no había mapa para Dijkstra)";
+      if (c.motor === "ors" && unicos.includes("dijkstra")) texto += " (ORS falló)";
+      return '<span class="insignia ' + clase + '">' + esc(texto) + "</span>";
+    }
+
+    // Clima con el que decidió el modelo y de dónde salió.
+    const CLIMAS = { despejado: "despejado", lluvia: "lluvia", viento_fuerte: "viento fuerte" };
+    function textoClima(clima, info) {
+      if (!clima) return "—";
+      const nombre = "<b>" + esc(CLIMAS[clima] || clima) + "</b>";
+      if (!info || info.fuente === "manual") return nombre + " (escrito a mano)";
+      if (info.fuente === "supuesto") return nombre + ' <span class="insignia aviso">supuesto: no se pudo consultar</span>';
+      const d = info.detalle || {};
+      const hora = info.hora ? info.hora.slice(11, 16) : "";
+      return nombre + " · pronóstico Open-Meteo " + esc(hora) + " h (" + esc(d.lluvia_mm) + " mm, viento " +
+             esc(d.viento_kmh) + " km/h, ráfagas " + esc(d.rafagas_kmh) + " km/h)";
+    }
+    function htmlClima(clima, info) {
+      return clima ? '<p class="detalle">Clima usado por el modelo: ' + textoClima(clima, info) + "</p>" : "";
+    }
+
+    // Distancia con la que decidió el modelo y de dónde salió.
+    function htmlDistancia(km, fuente) {
+      if (km == null) return "";
+      const fuentes = { openrouteservice: "ruta real", dijkstra: "ruta real · Dijkstra propio",
+                        estimado: "estimada", manual: "escrita a mano" };
+      return '<p class="detalle">Distancia usada por el modelo: <b>' + esc(km) + " km</b> (" +
+        esc(fuentes[fuente] || fuente) + ")</p>";
+    }
+
+    // Texto del plan de entrega (o aviso si no hay).
+    function htmlPlan(plan) {
+      if (!plan) {
+        return '<div class="plan"><span class="detalle">Sin plan de entrega (no se pudo calcular la ruta).</span></div>';
+      }
+      const fuentes = {
+        openrouteservice: '<span class="insignia ok">ruta real · OpenRouteService</span>',
+        dijkstra: '<span class="insignia ok">ruta real · Dijkstra propio</span>',
+        linea_recta: '<span class="insignia">línea recta</span>',
+        estimado: '<span class="insignia aviso">estimado</span>',
+      };
+      return '<div class="plan">' +
+        '<span class="tiempo">' + esc(plan.minutos) + " min</span>" +
+        '<span class="detalle">' + esc(plan.km) + " km · " + esc(plan.indicacion) + "</span>" +
+        (fuentes[plan.fuente] || "") +
+        (plan.aviso ? '<span class="aviso">' + esc(plan.aviso) + "</span>" : "") +
+        "</div>";
+    }
+
+    // ---------- Crear pedido ----------
+    // Idempotency-Key: una clave por cada INTENTO de crear un pedido. Si no hubo respuesta
+    // clara (sin red, 502/504 del gateway), el siguiente clic reusa la misma clave: si el
+    // pedido sí se creó, pedidos regresa ese mismo en lugar de crear otro.
+    let claveIdempotencia = null;
+    function nuevaClave() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);  // sin HTTPS
+    }
+
+    formPedido.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const boton = document.getElementById("btn-crear");
+      const fd = new FormData(formPedido);
+      const datos = Object.fromEntries(fd.entries());
+      NUMEROS.forEach((c) => { datos[c] = Number(datos[c]); });
+      datos.fragil = fd.has("fragil") ? 1 : 0;
+      datos.refrigerado = fd.has("refrigerado") ? 1 : 0;
+      datos.volumen_l = calcularVolumen();
+      datos.motor = document.getElementById("motor-dijkstra").checked ? "dijkstra" : "ors";
+      // El destino viaja como {lat, lng}; rutas lo usa para el plan.
+      datos.destino = { lat: Number(datos.destino_lat), lng: Number(datos.destino_lng) };
+      delete datos.destino_lat;
+      delete datos.destino_lng;
+
+      limpiarErrores();
+      boton.disabled = true;
+      boton.textContent = "Enviando…";
+      if (!claveIdempotencia) claveIdempotencia = nuevaClave();
+      const { status, cuerpo, id } = await llamar("/pedidos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": claveIdempotencia },
+        body: JSON.stringify(datos),
+      });
+      boton.disabled = false;
+      boton.textContent = "Crear pedido";
+
+      // Respuesta definitiva (hay folio, o pedidos rechazó el paquete): el próximo envío es otro pedido.
+      if (cuerpo && (cuerpo.folio || (status >= 400 && status < 500))) claveIdempotencia = null;
+      mostrarResultado(status, cuerpo, id);
+      cargarRecientes();
+      cargarFlota();
+    });
+
+    // ---------- Errores por campo (400 de pedidos) ----------
+    const NOMBRES = {
+      peso_kg: "Peso", largo_cm: "Largo", ancho_cm: "Ancho", alto_cm: "Alto", volumen_l: "Volumen",
+      valor_declarado_mxn: "Valor declarado", distancia_km: "Distancia", hora_salida: "Hora de salida",
+      fragil: "Frágil", refrigerado: "Refrigerado", prioridad: "Prioridad", zona_destino: "Zona de destino",
+      clima: "Clima", trafico: "Tráfico", modelo: "Modelo", destino: "Destino",
+    };
+    function limpiarErrores() {
+      formPedido.querySelectorAll(".invalido").forEach((l) => l.classList.remove("invalido"));
+      formPedido.querySelectorAll(".error-campo").forEach((e) => e.remove());
+    }
+    function marcarErrores(errores) {
+      Object.entries(errores).forEach(([campo, mensaje]) => {
+        // El destino se escribe en dos inputs; los demás campos tienen el mismo nombre.
+        const nombres = campo === "destino" ? ["destino_lat", "destino_lng"] : [campo];
+        nombres.forEach((n) => {
+          const input = formPedido.elements[n];
+          const label = input && input.closest ? input.closest("label") : null;
+          if (!label) return;  // p. ej. distancia_km: no tiene input, solo sale en la lista
+          label.classList.add("invalido");
+          label.insertAdjacentHTML("beforeend", '<span class="error-campo">' + esc(mensaje) + "</span>");
+        });
+      });
+    }
+
+    function mostrarResultado(status, c, id) {
+      const caja = document.getElementById("resultado");
+      if (!c) {
+        caja.innerHTML = '<div class="alerta error">No se pudo contactar al gateway (HTTP ' + status + ').</div>';
+        return;
+      }
+      let html = "";
+      if (c.folio) {
+        const insignias = ['<span class="insignia">' + esc(c.modelo) + "</span>"];
+        if (c.corregido_por_reglas) {
+          insignias.push('<span class="insignia aviso">corregido por reglas: el modelo prefería ' + esc(c.preferido_por_modelo) + "</span>");
+        }
+        if (c.plan_b) insignias.push('<span class="insignia error">plan B</span>');
+        if (c.repetido) insignias.push('<span class="insignia aviso">repetido: no se creó otro pedido</span>');
+        insignias.push(htmlMotor(c));
+        insignias.push(c.vehiculo ? '<span class="insignia ok">vehículo ' + esc(c.vehiculo) + textoParada(c.parada) + "</span>"
+                                  : '<span class="insignia aviso">sin vehículo: se asigna al despachar</span>');
+        html += '<p class="vacio">Folio <span class="folio">' + esc(c.folio) + "</span></p>";
+        html += '<div class="encabezado-medio"><p class="medio-grande">' + esc(c.medio) + "</p>" + htmlPrecio(c.tarifa) + "</div>";
+        html += '<div class="fila">' + insignias.join("") + "</div>";
+        html += '<p class="motivo">' + esc(c.motivo) + "</p>";
+        html += htmlDistancia(c.distancia_km, c.distancia_fuente);
+        html += htmlClima(c.clima, c.clima_info);
+        html += htmlPlan(c.plan);
+        html += htmlMapa("mapa-resultado", c.plan);
+        html += htmlTarifa(c.tarifa);
+        if (c.plan_b) {
+          html += '<div class="alerta aviso">Plan B: se asignó el medio por defecto. Pedidos siguió funcionando.</div>';
+        }
+      } else {
+        const detalle = c.detalle && c.detalle.error ? c.detalle.error : c.error;
+        let lista = "";
+        if (c.errores) {
+          marcarErrores(c.errores);
+          lista = "<ul>" + Object.entries(c.errores).map(([campo, m]) =>
+            "<li><b>" + esc(NOMBRES[campo] || campo) + ":</b> " + esc(m) + "</li>").join("") + "</ul>";
+        }
+        html += '<div class="alerta error"><b>Error ' + status + ":</b> " + esc(detalle) + lista + "</div>";
+      }
+      if (c.recorrido) {
+        html += '<ol class="recorrido">' + c.recorrido.map((p) => "<li>" + esc(p) + "</li>").join("") + "</ol>";
+      }
+      html += htmlIdPeticion(id);
+      html += "<details><summary>Ver respuesta completa (JSON)</summary><pre>" +
+              esc("HTTP " + status + "\n" + JSON.stringify(c, null, 2)) + "</pre></details>";
+      caja.innerHTML = html;
+      if (c.plan && c.plan.trazo && window.L) dibujarMapa("mapa-resultado", c.plan);
+    }
+
+    // ---------- Seguimiento por folio ----------
+    document.getElementById("form-folio").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      buscarFolio(document.getElementById("folio").value);
+    });
+
+    // Estados del pedido: texto e insignia de cada uno, y el texto del botón para llegar a él.
+    const ESTADOS = {
+      registrado: { texto: "registrado", clase: "", boton: "" },
+      en_camino: { texto: "en camino", clase: "aviso", boton: "Marcar en camino" },
+      entregado: { texto: "entregado", clase: "ok", boton: "Marcar entregado" },
+      cancelado: { texto: "cancelado", clase: "error", boton: "Cancelar pedido" },
+    };
+    function htmlEstado(estado) {
+      const e = ESTADOS[estado] || { texto: estado, clase: "" };
+      return '<span class="insignia ' + e.clase + '">' + esc(e.texto) + "</span>";
+    }
+
+    function mostrarSeguimiento(c) {
+      const historial = (c.historial || []).map((h) =>
+        "<li>" + htmlEstado(h.estado) + '<span class="fecha">' + esc(h.fecha) + "</span></li>").join("");
+      const botones = (c.siguientes || []).map((s) =>
+        '<button type="button" data-estado="' + esc(s) + '"' + (s === "cancelado" ? ' class="peligro"' : "") + ">" +
+        esc((ESTADOS[s] || {}).boton || s) + "</button>").join("");
+      document.getElementById("seguimiento").innerHTML =
+        "<dl>" +
+        "<dt>Estado</dt><dd>" + htmlEstado(c.estado) + "</dd>" +
+        "<dt>Medio</dt><dd><b>" + esc(c.medio) + "</b>" + (c.plan_b ? ' <span class="insignia error">plan B</span>' : "") + "</dd>" +
+        "<dt>Modelo</dt><dd>" + esc(c.modelo) + "</dd>" +
+        "<dt>Registrado</dt><dd>" + esc(c.creado_en) + "</dd>" +
+        "<dt>Motivo</dt><dd>" + esc(c.motivo) + "</dd>" +
+        "<dt>Vehículo</dt><dd>" + (c.vehiculo ? "<b>" + esc(c.vehiculo) + "</b>" + esc(textoParada(c.parada, true)) : "sin asignar (se asigna al despachar)") + "</dd>" +
+        "<dt>Motor</dt><dd>" + htmlMotor(c) + "</dd>" +
+        "<dt>Clima</dt><dd>" + textoClima(c.clima, c.clima_info) + "</dd>" +
+        "<dt>Tarifa</dt><dd>" + (c.tarifa ? "<b>$" + esc(c.tarifa.total) + " " + esc(c.tarifa.moneda) + "</b>" : "—") + "</dd>" +
+        "</dl>" + htmlDistancia(c.distancia_km, c.distancia_fuente) + htmlPlan(c.plan) +
+        htmlMapa("mapa-seguimiento", c.plan) + htmlTarifa(c.tarifa) +
+        (!botones ? "" : claveOperador
+          ? '<div class="acciones" data-folio="' + esc(c.folio) + '">' + botones + "</div>"
+          : '<p class="solo-operador">Solo un operador puede cambiar el estado.</p>') +
+        (historial ? '<ol class="historial">' + historial + "</ol>" : "");
+      if (c.plan && c.plan.trazo && window.L) dibujarMapa("mapa-seguimiento", c.plan);
+    }
+
+    // Botones de estado: PATCH /pedidos/<folio> con el estado nuevo.
+    document.getElementById("seguimiento").addEventListener("click", async (ev) => {
+      const boton = ev.target.closest("button[data-estado]");
+      if (!boton) return;
+      const folio = boton.parentElement.dataset.folio;
+      boton.parentElement.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      const { status, cuerpo } = await llamar("/pedidos/" + encodeURIComponent(folio), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + claveOperador },
+        body: JSON.stringify({ estado: boton.dataset.estado }),
+      });
+      if (status === 401 || status === 403) {
+        salirOperador();  // la clave ya no sirve (p. ej. la cambiaron en el .env)
+        mostrarToast("La clave de operador ya no es válida. Vuelve a entrar.", false);
+        return;
+      }
+      if (status === 429) {
+        mostrarToast("Demasiados intentos. Espera un minuto.", false);
+        buscarFolio(folio);
+        return;
+      }
+      if (status === 200 && cuerpo) {
+        mostrarSeguimiento(cuerpo);
+        mostrarToast("Pedido " + folio + ": " + (ESTADOS[cuerpo.estado] || {}).texto +
+          (cuerpo.salieron_con ? " · el vehículo salió con " + cuerpo.salieron_con.length + " pedido(s) más" : ""), true);
+        cargarRecientes();
+      cargarFlota();
+      } else {
+        mostrarToast((cuerpo && cuerpo.error) || "No se pudo cambiar el estado (HTTP " + status + ")", false);
+        buscarFolio(folio);  // vuelve a pintar con el estado real
+      }
+    });
+
+    // ---------- Modo operador ----------
+    // La clave se guarda en sessionStorage: se olvida al cerrar la pestaña.
+    let claveOperador = null;
+    try { claveOperador = sessionStorage.getItem("claveOperador"); } catch (e) { /* sin almacenamiento */ }
+
+    function pintarOperador(mostrarFormulario) {
+      const caja = document.getElementById("operador");
+      if (claveOperador) {
+        caja.innerHTML = '<span class="insignia ok">modo operador</span><button type="button" class="enlace" id="salir-operador">Salir</button>';
+      } else if (mostrarFormulario) {
+        caja.innerHTML = '<form id="form-operador"><input type="password" id="clave-operador" placeholder="Clave de operador" ' +
+          'autocomplete="current-password" required aria-label="Clave de operador"><button class="boton" type="submit">Entrar</button></form>';
+        document.getElementById("clave-operador").focus();
+      } else {
+        caja.innerHTML = '<button type="button" class="enlace" id="entrar-operador">Soy operador</button>';
+      }
+    }
+    function repintarSeguimiento() {
+      const folio = document.getElementById("folio").value;
+      if (document.getElementById("seguimiento").innerHTML && folio) buscarFolio(folio);
+    }
+    function salirOperador() {
+      claveOperador = null;
+      try { sessionStorage.removeItem("claveOperador"); } catch (e) { /* nada */ }
+      pintarOperador(false);
+      repintarSeguimiento();
+    }
+    document.getElementById("operador").addEventListener("click", (ev) => {
+      if (ev.target.id === "entrar-operador") pintarOperador(true);
+      if (ev.target.id === "salir-operador") salirOperador();
+    });
+    document.getElementById("operador").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const clave = document.getElementById("clave-operador").value;
+      const { status } = await llamar("/operador", { headers: { Authorization: "Bearer " + clave } });
+      if (status === 200) {
+        claveOperador = clave;
+        try { sessionStorage.setItem("claveOperador", clave); } catch (e) { /* solo en memoria */ }
+        pintarOperador(false);
+        mostrarToast("Modo operador activado", true);
+        repintarSeguimiento();
+      } else {
+        const mensajes = { 403: "Clave incorrecta", 429: "Demasiados intentos. Espera un minuto.",
+                           503: "El servidor no tiene clave de operador configurada (.env)" };
+        mostrarToast(mensajes[status] || "No se pudo comprobar la clave (HTTP " + status + ")", false);
+      }
+    });
+    pintarOperador(false);
+
+    async function buscarFolio(folio) {
+      folio = folio.trim().toUpperCase();
+      document.getElementById("folio").value = folio;
+      const caja = document.getElementById("seguimiento");
+      if (!folio) return;
+      const { status, cuerpo: c } = await llamar("/pedidos/" + encodeURIComponent(folio));
+      if (status === 200 && c) {
+        mostrarSeguimiento(c);
+      } else if (status === 404) {
+        caja.innerHTML = '<div class="alerta aviso">No existe el folio <b>' + esc(folio) + "</b>.</div>";
+      } else {
+        const msg = c && c.error ? c.error : "no se pudo consultar (HTTP " + status + ")";
+        caja.innerHTML = '<div class="alerta error">' + esc(msg) + "</div>";
+      }
+    }
+
+    // ---------- Pedidos recientes ----------
+    async function cargarRecientes() {
+      const caja = document.getElementById("recientes");
+      const { status, cuerpo } = await llamar("/pedidos");
+      if (status !== 200 || !Array.isArray(cuerpo)) {
+        caja.innerHTML = '<p class="vacio">No se pudo cargar la lista.</p>';
+        return;
+      }
+      if (cuerpo.length === 0) {
+        caja.innerHTML = '<p class="vacio">Todavía no hay pedidos.</p>';
+        return;
+      }
+      const filas = cuerpo.slice(0, 8).map((p) =>
+        "<tr><td><button type=\"button\" data-folio=\"" + esc(p.folio) + "\">" + esc(p.folio) + "</button></td>" +
+        "<td>" + esc(p.medio) + (p.plan_b ? ' <span class="insignia error">B</span>' : "") + "</td>" +
+        "<td>" + htmlEstado(p.estado) + "</td>" +
+        "<td>" + (p.plan ? esc(p.plan.minutos) + " min" : "—") + "</td>" +
+        "<td>" + (p.tarifa ? "$" + esc(p.tarifa.total) : "—") + "</td>" +
+        "<td>" + esc(p.creado_en) + "</td></tr>").join("");
+      caja.innerHTML = "<table><thead><tr><th>Folio</th><th>Medio</th><th>Estado</th><th>Tiempo</th><th>Tarifa</th><th>Fecha</th></tr></thead>" +
+                       "<tbody>" + filas + "</tbody></table>";
+    }
+
+    // Clic en un folio de la tabla: lo busca en Seguimiento.
+    document.getElementById("recientes").addEventListener("click", (ev) => {
+      const boton = ev.target.closest("button[data-folio]");
+      if (boton) buscarFolio(boton.dataset.folio);
+    });
+
+    // ---------- Flota ----------
+    // " · parada 2 de 3" (+ cuándo llega, en el seguimiento).
+    function textoParada(p, detalle) {
+      if (!p || !p.total) return "";
+      let t = " · parada " + p.orden + " de " + p.total;
+      if (detalle && p.min_acumulado != null) t += " · ~" + p.min_acumulado + " min después de salir";
+      if (detalle && p.estado_vehiculo === "apartado") t += " (aún no sale)";
+      return t;
+    }
+    const ESTADOS_VEHICULO = { disponible: "libre", apartado: "apartado", en_ruta: "en ruta", mantenimiento: "en mantenimiento" };
+    const NOMBRE_TIPO = { bicicleta: "bicicletas", moto: "motos", camioneta: "camionetas", dron: "drones" };
+
+    async function cargarFlota() {
+      const caja = document.getElementById("flota");
+      const { status, cuerpo } = await llamar("/flota");
+      if (status !== 200 || !cuerpo || !cuerpo.resumen) {
+        caja.innerHTML = '<p class="vacio">No se pudo consultar la flota.</p>';
+        return;
+      }
+      const leyenda = '<div class="leyenda-flota">' + ["disponible", "apartado", "en_ruta"].map((e) =>
+        '<span><i class="b-' + e + '"></i>' + ESTADOS_VEHICULO[e] + "</span>").join("") + "</div>";
+      // Una barra por tipo: qué parte está libre, apartada (cargando pedidos) o en ruta.
+      const barras = Object.entries(cuerpo.resumen).map(([tipo, r]) => {
+        const partes = ["disponible", "apartado", "en_ruta", "mantenimiento"].filter((e) => r[e]).map((e) =>
+          '<span class="b-' + e + '" style="width:' + (100 * r[e] / r.total) + '%" title="' +
+          r[e] + " " + ESTADOS_VEHICULO[e] + '"></span>').join("");
+        return '<div class="flota-tipo"><b>' + esc(NOMBRE_TIPO[tipo] || tipo) + '</b><div class="barra">' + partes +
+          '</div><span class="flota-cuenta">' + r.disponible + " de " + r.total + " libres · " + r.pedidos + " pedidos</span></div>";
+      }).join("");
+      // Los vehículos ocupados: qué tan llenos van y sus pedidos en orden de entrega (clic = seguimiento).
+      const ocupados = cuerpo.vehiculos.filter((v) => v.paradas.length);
+      const tabla = !ocupados.length ? '<p class="vacio">Todos los vehículos están libres.</p>' :
+        "<table><thead><tr><th>Vehículo</th><th>Estado</th><th>Carga</th><th>Pedidos (en orden)</th></tr></thead><tbody>" +
+        ocupados.map((v) => "<tr><td><b>" + esc(v.clave) + "</b></td><td>" + esc(ESTADOS_VEHICULO[v.estado] || v.estado) +
+          '</td><td class="carga">' + v.ocupacion.pedidos + "/" + v.ocupacion.max_pedidos + " ped.<br>" +
+          v.ocupacion.kg + "/" + v.ocupacion.max_kg + ' kg</td><td class="paradas">' +
+          v.paradas.map((p) => '<button type="button" data-folio="' + esc(p.folio) + '" title="parada ' + p.orden +
+            (p.min_acumulado != null ? " · ~" + p.min_acumulado + " min" : "") + '">' + p.orden + ". " + esc(p.folio) +
+            "</button>" + (p.solo ? ' <span class="insignia aviso">solo</span>' : "")).join("<br>") +
+          "</td></tr>").join("") + "</tbody></table>";
+      caja.innerHTML = leyenda + barras + tabla;
+    }
+    document.getElementById("flota").addEventListener("click", (ev) => {
+      const boton = ev.target.closest("button[data-folio]");
+      if (boton) buscarFolio(boton.dataset.folio);
+    });
+
+    // ---------- Aviso flotante (toast) ----------
+    let temporizadorToast;
+    function mostrarToast(mensaje, bien) {
+      const toast = document.getElementById("toast");
+      toast.textContent = mensaje;
+      toast.className = "toast visible" + (bien ? "" : " mal");
+      clearTimeout(temporizadorToast);
+      temporizadorToast = setTimeout(() => { toast.className = toast.className.replace(" visible", ""); }, 3500);
+    }
+
+    // ---------- Salud de los servicios ----------
+    async function revisarSalud(avisar) {
+      const boton = document.getElementById("btn-salud");
+      boton.disabled = true;
+      boton.classList.add("cargando");
+      boton.querySelector(".texto").textContent = "Revisando…";
+
+      const servicios = ["pedidos", "recomendar", "rutas", "clima", "flota"];
+      servicios.forEach((s) => {
+        const pastilla = document.getElementById("salud-" + s);
+        pastilla.className = "pastilla revisando";
+        pastilla.textContent = s + " · revisando";
+      });
+
+      // Todas las consultas a la vez; se espera a que terminen todas.
+      const resultados = await Promise.all(servicios.map((s) => llamar("/salud/" + s)));
+      const caidos = [];
+      // ¿rutas tiene el mapa de calles? Si no, avisar junto al interruptor de Dijkstra.
+      const saludRutas = resultados[servicios.indexOf("rutas")].cuerpo;
+      document.getElementById("motor-nota").textContent =
+        saludRutas && saludRutas.grafo === "no descargado" ? "Sin mapa de calles descargado: Dijkstra usará ORS" : "";
+      servicios.forEach((s, i) => {
+        const vivo = resultados[i].status === 200;
+        const pastilla = document.getElementById("salud-" + s);
+        pastilla.className = "pastilla " + (vivo ? "ok" : "mal");
+        pastilla.textContent = s + (vivo ? " · responde" : " · no responde");
+        if (!vivo) caidos.push(s);
+      });
+
+      boton.disabled = false;
+      boton.classList.remove("cargando");
+      boton.querySelector(".texto").textContent = "Revisar";
+
+      if (avisar) {
+        const hora = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        if (caidos.length === 0) {
+          mostrarToast("✓ Todos los servicios responden (" + hora + ")", true);
+        } else {
+          mostrarToast("✗ No responde: " + caidos.join(", ") + " (" + hora + ")", false);
+        }
+      }
+    }
+    document.getElementById("btn-salud").addEventListener("click", () => revisarSalud(true));
+
+    // Al abrir la página
+    revisarSalud(false);  // al cargar, sin aviso
+    cargarRecientes();
+    cargarFlota();
+  </script>
+</body>
+</html>
