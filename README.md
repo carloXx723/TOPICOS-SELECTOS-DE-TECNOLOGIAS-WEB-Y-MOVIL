@@ -158,3 +158,5 @@ Comunicación entre procesos mediante canales. Usado en Go y lenguajes concurren
 - Los paradigmas funcionales y de sistemas moderno requieren menos patrones GoF
 - Lenguajes dinámicos/interpretados ganan flexibilidad pero pierden seguridad
 - La elección del lenguaje define las restricciones y posibilidades de diseño
+
+##
